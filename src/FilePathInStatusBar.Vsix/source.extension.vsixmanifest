@@ -3,8 +3,8 @@
   <Metadata>
     <Identity Id="FilePathInStatusBar.f9b7d2a1-4c3e-4a6b-9d1f-2e8c5a7b3d09" Version="1.0.0" Language="en-US" Publisher="OpenSource" />
     <DisplayName>File Path in Status Bar</DisplayName>
-    <Description xml:space="preserve">Displays the full path of the current file at the top, bottom, or near the zoom control of the Visual Studio editor.</Description>
-    <Tags>editor, margin, file path, status bar</Tags>
+    <Description xml:space="preserve">100% free, open-source alternative to FilePathOnFooter. Shows the full file path of the active document at Top, Bottom, or Near Zoom Control. Ctrl+Click opens containing folder. Right-Click copies full path. Press T to toggle separator. Configurable via Tools - Options - File Path in Status Bar. Supports all VS themes including High Contrast. Works with VS 2017, 2019, 2022 and SSMS 21/22. MIT License.</Description>
+    <Tags>editor, margin, file path, status bar, footer, open source, free, visual studio extension</Tags>
     <GalleryFlags>Public</GalleryFlags>
   </Metadata>
   <Installation InstalledByMsi="false">

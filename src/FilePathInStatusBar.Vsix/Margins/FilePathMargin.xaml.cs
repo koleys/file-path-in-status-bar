@@ -5,7 +5,6 @@ using System.Windows.Input;
 using Microsoft.VisualStudio.Text.Editor;
 using FilePathInStatusBar.Options;
 using FilePathInStatusBar.Paths;
-using FilePathInStatusBar.Theming;
 using FilePathInStatusBar.Logging;
 
 namespace FilePathInStatusBar.Vsix.Margins;
@@ -28,13 +27,26 @@ public partial class FilePathMargin : UserControl, IWpfTextViewMargin
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        try { ApplyTheme(); RefreshPath(); OptionsService.Instance.Changed += OnOptionsChanged; OptionsService.Instance.SeparatorChanged += OnSeparatorChanged; }
+        try
+        {
+            ApplyTheme();
+            RefreshPath();
+            OptionsService.Instance.Changed += OnOptionsChanged;
+            OptionsService.Instance.SeparatorChanged += OnSeparatorChanged;
+            _host.TextView.VisualElement.PreviewKeyDown += OnPreviewKeyDown;
+        }
         catch (Exception ex) { Logger.Instance.LogError(ex, "OnLoaded"); }
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        try { _cts.Cancel(); OptionsService.Instance.Changed -= OnOptionsChanged; OptionsService.Instance.SeparatorChanged -= OnSeparatorChanged; }
+        try
+        {
+            _cts.Cancel();
+            OptionsService.Instance.Changed -= OnOptionsChanged;
+            OptionsService.Instance.SeparatorChanged -= OnSeparatorChanged;
+            _host.TextView.VisualElement.PreviewKeyDown -= OnPreviewKeyDown;
+        }
         catch (Exception ex) { Logger.Instance.LogError(ex, "OnUnloaded"); }
     }
 
@@ -42,13 +54,27 @@ public partial class FilePathMargin : UserControl, IWpfTextViewMargin
     {
         try
         {
-            var colors = ThemeResolutionService.GetDefaultColors();
-            RootBorder.Background = new System.Windows.Media.SolidColorBrush(colors.Background);
-            PathTextBox.Foreground = new System.Windows.Media.SolidColorBrush(colors.Foreground);
-            RootBorder.BorderBrush = new System.Windows.Media.SolidColorBrush(colors.Border);
+            var bg = SystemColors.WindowBrush.Color;
+            var fg = SystemColors.WindowTextColor;
+            var border = SystemColors.ControlDarkBrush.Color;
+
+            RootBorder.Background = new System.Windows.Media.SolidColorBrush(bg);
+            PathTextBox.Foreground = new System.Windows.Media.SolidColorBrush(fg);
+
+            var borderColor = IsDarkColor(bg)
+                ? System.Windows.Media.Color.FromRgb((byte)Math.Min(bg.R + 40, 255), (byte)Math.Min(bg.G + 40, 255), (byte)Math.Min(bg.B + 40, 255))
+                : System.Windows.Media.Color.FromRgb((byte)Math.Max(bg.R - 40, 0), (byte)Math.Max(bg.G - 40, 0), (byte)Math.Max(bg.B - 40, 0));
+
+            RootBorder.BorderBrush = new System.Windows.Media.SolidColorBrush(borderColor);
             RootBorder.BorderThickness = _slot == MarginSlot.Bottom ? new Thickness(0, 1, 0, 0) : new Thickness(0, 0, 0, 1);
         }
         catch (Exception ex) { Logger.Instance.LogError(ex, "ApplyTheme"); }
+    }
+
+    private static bool IsDarkColor(System.Windows.Media.Color color)
+    {
+        var luminance = (0.299 * color.R + 0.587 * color.G + 0.114 * color.B) / 255.0;
+        return luminance < 0.5;
     }
 
     private void RefreshPath()
@@ -58,9 +84,15 @@ public partial class FilePathMargin : UserControl, IWpfTextViewMargin
             var options = OptionsService.Instance;
             var filePath = GetFilePath();
             if (string.IsNullOrEmpty(filePath))
-            { PathTextBox.Text = options.Advanced.ShowPlaceholderForVirtualDocs ? options.Advanced.VirtualDocPlaceholder : string.Empty; return; }
+            {
+                PathTextBox.Text = options.Advanced.ShowPlaceholderForVirtualDocs ? options.Advanced.VirtualDocPlaceholder : string.Empty;
+                return;
+            }
             if (!options.Advanced.ShowInternalGeneratedPaths && InternalPathDetector.IsInternal(filePath, options.Advanced.InternalPathPrefixes))
-            { PathTextBox.Text = options.Advanced.ShowPlaceholderForVirtualDocs ? options.Advanced.VirtualDocPlaceholder : string.Empty; return; }
+            {
+                PathTextBox.Text = options.Advanced.ShowPlaceholderForVirtualDocs ? options.Advanced.VirtualDocPlaceholder : string.Empty;
+                return;
+            }
             PathTextBox.Text = PathFormatter.Format(filePath, options.General, options.Formatting);
         }
         catch (OperationCanceledException) { }
@@ -82,23 +114,99 @@ public partial class FilePathMargin : UserControl, IWpfTextViewMargin
     private void OnOptionsChanged(object? sender, EventArgs e) { try { Dispatcher.BeginInvoke(new Action(RefreshPath)); } catch { } }
     private void OnSeparatorChanged(object? sender, EventArgs e) { try { Dispatcher.BeginInvoke(new Action(RefreshPath)); } catch { } }
 
+    private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        try
+        {
+            if (e.Key == Key.T)
+            {
+                OptionsService.Instance.ToggleSeparator();
+                e.Handled = true;
+            }
+            else if (e.SystemKey == Key.LeftAlt || e.SystemKey == Key.RightAlt)
+            {
+                ApplyTheme();
+                e.Handled = true;
+            }
+        }
+        catch (Exception ex) { Logger.Instance.LogError(ex, "OnPreviewKeyDown"); }
+    }
+
     private void PathTextBox_KeyDown(object sender, KeyEventArgs e)
-    { if (e.Key == Key.T) { OptionsService.Instance.ToggleSeparator(); e.Handled = true; } }
+    {
+        if (e.Key == Key.T)
+        {
+            OptionsService.Instance.ToggleSeparator();
+            e.Handled = true;
+        }
+    }
 
     private void PathTextBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if ((Keyboard.Modifiers & ModifierKeys.Control) != 0) { OpenContainingFolder(); e.Handled = true; }
-        else if ((Keyboard.Modifiers & ModifierKeys.Alt) != 0) { ThemeResolutionService.Instance.Refresh(); ApplyTheme(); e.Handled = true; }
+        try
+        {
+            if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
+            {
+                OpenContainingFolder();
+                e.Handled = true;
+            }
+        }
+        catch (Exception ex) { Logger.Instance.LogError(ex, "PathTextBox_PreviewMouseLeftButtonDown"); }
     }
 
     private void PathTextBox_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        var now = DateTime.Now;
-        if ((now - _lastRightClick).TotalMilliseconds < 500) { OpenContainingFolder(); e.Handled = true; _lastRightClick = DateTime.MinValue; }
-        else _lastRightClick = now;
+        try
+        {
+            var now = DateTime.Now;
+            if ((now - _lastRightClick).TotalMilliseconds < 500)
+            {
+                OpenContainingFolder();
+                e.Handled = true;
+                _lastRightClick = DateTime.MinValue;
+            }
+            else
+            {
+                _lastRightClick = now;
+            }
+        }
+        catch (Exception ex) { Logger.Instance.LogError(ex, "PathTextBox_PreviewMouseRightButtonDown"); }
+    }
+
+    private void PathTextBox_PreviewMouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        try
+        {
+            var now = DateTime.Now;
+            if ((now - _lastRightClick).TotalMilliseconds < 500)
+            {
+                var path = GetFilePath();
+                if (!string.IsNullOrEmpty(path))
+                {
+                    CopyToClipboard(System.IO.Path.GetFullPath(path));
+                }
+                e.Handled = true;
+            }
+            _lastRightClick = DateTime.MinValue;
+        }
+        catch (Exception ex) { Logger.Instance.LogError(ex, "PathTextBox_PreviewMouseRightButtonUp"); }
     }
 
     private void PathTextBox_MouseDoubleClick(object sender, MouseButtonEventArgs e) => OpenContainingFolder();
+
+    private void CopyToClipboard(string text)
+    {
+        try
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                try { System.Windows.Clipboard.SetText(text); return; }
+                catch (System.Runtime.InteropServices.ExternalException) { Thread.Sleep(50); }
+                catch (InvalidOperationException) { Thread.Sleep(50); }
+            }
+        }
+        catch (Exception ex) { Logger.Instance.LogError(ex, "CopyToClipboard"); }
+    }
 
     private void OpenContainingFolder()
     {

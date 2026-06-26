@@ -19,6 +19,7 @@
         <TextBox x:Name="PathTextBox" Style="{StaticResource PathTextStyle}"
                  KeyDown="PathTextBox_KeyDown"
                  PreviewMouseRightButtonDown="PathTextBox_PreviewMouseRightButtonDown"
+                 PreviewMouseRightButtonUp="PathTextBox_PreviewMouseRightButtonUp"
                  PreviewMouseLeftButtonDown="PathTextBox_PreviewMouseLeftButtonDown"
                  MouseDoubleClick="PathTextBox_MouseDoubleClick" />
     </Border>
